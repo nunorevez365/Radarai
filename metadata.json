@@ -1,0 +1,6 @@
+{
+  "name": "RadarFlip PT",
+  "description": "Plataforma de arbitragem e deteção automática de oportunidades de compra e revenda para o mercado português (Android Nativo Kotlin/Compose + Backend Python FastAPI + CI/CD Codemagic).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

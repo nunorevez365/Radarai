@@ -1,0 +1,27 @@
+# /backend/deploy/radarflip.service
+# Instalação em Ubuntu Linux VPS:
+#   sudo cp radarflip.service /etc/systemd/system/radarflip.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now radarflip
+
+[Unit]
+Description=RadarFlip PT Backend API (FastAPI + APScheduler)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=radarflip
+Group=radarflip
+WorkingDirectory=/opt/radarflip/backend
+EnvironmentFile=/opt/radarflip/backend/.env
+ExecStart=/opt/radarflip/backend/.venv/bin/uvicorn main:app --host 127.0.0.1 --port 8000 --workers 1
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

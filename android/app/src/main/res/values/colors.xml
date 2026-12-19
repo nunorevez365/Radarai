@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- /android/app/src/main/res/values/colors.xml -->
+<resources>
+    <color name="rf_background">#0B0F17</color>
+    <color name="rf_surface">#111827</color>
+    <color name="rf_green">#10B981</color>
+    <color name="rf_yellow">#F59E0B</color>
+    <color name="rf_red">#F43F5E</color>
+    <color name="rf_text_primary">#F8FAFC</color>
+    <color name="rf_launcher_bg">#0B1320</color>
+</resources>

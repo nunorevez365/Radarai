@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- /android/app/src/main/res/values/strings.xml -->
+<resources>
+    <string name="app_name">RadarFlip PT</string>
+    <string name="notification_channel_deals_name">Alertas de Oportunidades PT</string>
+    <string name="notification_channel_deals_desc">Notificações instantâneas de negócios verdes (COMPRAR JÁ) detetados pelo RadarFlip PT.</string>
+</resources>

@@ -1,0 +1,138 @@
+workflows:
+  android-debug-apk:
+    name: RadarFlip PT - Android Debug APK
+    instance_type: linux_x2
+    max_build_duration: 30
+    environment:
+      java: 17
+      vars:
+        GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m"
+    cache:
+      cache_paths:
+        - $HOME/.gradle/caches
+        - $HOME/.gradle/wrapper
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+    scripts:
+      - name: Configurar Android SDK em android/local.properties
+        script: |
+          set -euo pipefail
+          SDK_PATH="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [ -z "$SDK_PATH" ]; then
+            echo "ERRO: ANDROID_SDK_ROOT e ANDROID_HOME não estão definidos no ambiente."
+            exit 1
+          fi
+          echo "sdk.dir=$SDK_PATH" > "$CM_BUILD_DIR/android/local.properties"
+          cat "$CM_BUILD_DIR/android/local.properties"
+
+      - name: Garantir Gradle Wrapper 8.7 (salvaguarda anti-wrapper ausente)
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/android"
+          if [ ! -f "gradle/wrapper/gradle-wrapper.jar" ] || [ ! -f "gradlew" ]; then
+            echo "Gradle Wrapper em falta. A gerar Gradle Wrapper 8.7..."
+            gradle wrapper --gradle-version 8.7 --distribution-type bin
+          else
+            echo "Gradle Wrapper encontrado. A verificar versão..."
+          fi
+          chmod +x gradlew
+          ./gradlew --version --no-daemon
+
+      - name: Compilar APK Debug (RadarFlip PT)
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/android"
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+    artifacts:
+      - android/app/build/outputs/apk/debug/*.apk
+    # publishing:
+    #   email:
+    #     recipients:
+    #       - o-teu-email@exemplo.pt
+    #     notify:
+    #       success: true
+    #       failure: true
+
+  android-release-apk:
+    name: RadarFlip PT - Android Release APK
+    instance_type: linux_x2
+    max_build_duration: 30
+    environment:
+      java: 17
+      # Para assinatura Release automática no Codemagic, cria um grupo de variáveis
+      # chamado "radarflip_signing" em Environment variables com:
+      #   - CM_KEYSTORE (ficheiro .jks/.keystore codificado em base64)
+      #   - CM_KEYSTORE_PASSWORD
+      #   - CM_KEY_ALIAS
+      #   - CM_KEY_PASSWORD
+      # groups:
+      #   - radarflip_signing
+      vars:
+        GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m"
+    cache:
+      cache_paths:
+        - $HOME/.gradle/caches
+        - $HOME/.gradle/wrapper
+    scripts:
+      - name: Configurar Android SDK em android/local.properties
+        script: |
+          set -euo pipefail
+          SDK_PATH="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [ -z "$SDK_PATH" ]; then
+            echo "ERRO: ANDROID_SDK_ROOT e ANDROID_HOME não estão definidos no ambiente."
+            exit 1
+          fi
+          echo "sdk.dir=$SDK_PATH" > "$CM_BUILD_DIR/android/local.properties"
+          cat "$CM_BUILD_DIR/android/local.properties"
+
+      - name: Garantir Gradle Wrapper 8.7 (salvaguarda anti-wrapper ausente)
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/android"
+          if [ ! -f "gradle/wrapper/gradle-wrapper.jar" ] || [ ! -f "gradlew" ]; then
+            echo "Gradle Wrapper em falta. A gerar Gradle Wrapper 8.7..."
+            gradle wrapper --gradle-version 8.7 --distribution-type bin
+          else
+            echo "Gradle Wrapper encontrado."
+          fi
+          chmod +x gradlew
+          ./gradlew --version --no-daemon
+
+      - name: Configurar assinatura Release (ou fallback seguro sem falhar)
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/android"
+          if [ -n "${CM_KEYSTORE:-}" ] && [ -n "${CM_KEYSTORE_PASSWORD:-}" ] && [ -n "${CM_KEY_ALIAS:-}" ] && [ -n "${CM_KEY_PASSWORD:-}" ]; then
+            echo "Credenciais de assinatura detetadas. A descodificar keystore..."
+            echo "$CM_KEYSTORE" | base64 --decode > "$CM_BUILD_DIR/android/app/release.keystore"
+            printf 'storeFile=release.keystore\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+              "$CM_KEYSTORE_PASSWORD" "$CM_KEY_ALIAS" "$CM_KEY_PASSWORD" \
+              > "$CM_BUILD_DIR/android/keystore.properties"
+            echo "keystore.properties configurado com sucesso."
+          else
+            echo "AVISO: Variáveis CM_KEYSTORE / CM_KEYSTORE_PASSWORD / CM_KEY_ALIAS / CM_KEY_PASSWORD não definidas."
+            echo "A aplicar fallback documentado: compilação Release sem assinatura (app-release-unsigned.apk)."
+            rm -f "$CM_BUILD_DIR/android/keystore.properties"
+          fi
+
+      - name: Compilar APK Release (RadarFlip PT)
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/android"
+          ./gradlew assembleRelease --no-daemon --stacktrace
+
+    artifacts:
+      - android/app/build/outputs/apk/release/*.apk
+    # publishing:
+    #   email:
+    #     recipients:
+    #       - o-teu-email@exemplo.pt
+    #     notify:
+    #       success: true
+    #       failure: true

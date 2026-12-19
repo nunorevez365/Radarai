@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- /android/app/src/main/res/values/themes.xml -->
+<resources>
+    <style name="Theme.RadarFlipPT" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/rf_background</item>
+        <item name="android:statusBarColor">@color/rf_background</item>
+        <item name="android:navigationBarColor">@color/rf_surface</item>
+    </style>
+</resources>

@@ -1,12 +1,12 @@
 workflows:
   android-debug-apk:
-    name: RadarFlip PT - Android Debug APK
-    instance_type: linux_x2
+    name: RadarFlip PT - Android Debug APK (Free)
+    instance_type: mac_mini_m2
     max_build_duration: 30
     environment:
       java: 17
       vars:
-        GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m"
+        GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m"
     cache:
       cache_paths:
         - $HOME/.gradle/caches
@@ -36,6 +36,10 @@ workflows:
           cd "$CM_BUILD_DIR/android"
           if [ ! -f "gradle/wrapper/gradle-wrapper.jar" ] || [ ! -f "gradlew" ]; then
             echo "Gradle Wrapper em falta. A gerar Gradle Wrapper 8.7..."
+            if ! command -v gradle >/dev/null 2>&1; then
+              echo "Gradle global não encontrado no PATH. A instalar via Homebrew..."
+              brew install gradle
+            fi
             gradle wrapper --gradle-version 8.7 --distribution-type bin
           else
             echo "Gradle Wrapper encontrado. A verificar versão..."
@@ -60,8 +64,8 @@ workflows:
     #       failure: true
 
   android-release-apk:
-    name: RadarFlip PT - Android Release APK
-    instance_type: linux_x2
+    name: RadarFlip PT - Android Release APK (Free)
+    instance_type: mac_mini_m2
     max_build_duration: 30
     environment:
       java: 17
@@ -74,7 +78,7 @@ workflows:
       # groups:
       #   - radarflip_signing
       vars:
-        GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m"
+        GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m"
     cache:
       cache_paths:
         - $HOME/.gradle/caches
@@ -97,6 +101,10 @@ workflows:
           cd "$CM_BUILD_DIR/android"
           if [ ! -f "gradle/wrapper/gradle-wrapper.jar" ] || [ ! -f "gradlew" ]; then
             echo "Gradle Wrapper em falta. A gerar Gradle Wrapper 8.7..."
+            if ! command -v gradle >/dev/null 2>&1; then
+              echo "Gradle global não encontrado no PATH. A instalar via Homebrew..."
+              brew install gradle
+            fi
             gradle wrapper --gradle-version 8.7 --distribution-type bin
           else
             echo "Gradle Wrapper encontrado."
@@ -110,7 +118,7 @@ workflows:
           cd "$CM_BUILD_DIR/android"
           if [ -n "${CM_KEYSTORE:-}" ] && [ -n "${CM_KEYSTORE_PASSWORD:-}" ] && [ -n "${CM_KEY_ALIAS:-}" ] && [ -n "${CM_KEY_PASSWORD:-}" ]; then
             echo "Credenciais de assinatura detetadas. A descodificar keystore..."
-            echo "$CM_KEYSTORE" | base64 --decode > "$CM_BUILD_DIR/android/app/release.keystore"
+            (echo "$CM_KEYSTORE" | base64 --decode 2>/dev/null || echo "$CM_KEYSTORE" | base64 -D) > "$CM_BUILD_DIR/android/app/release.keystore"
             printf 'storeFile=release.keystore\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
               "$CM_KEYSTORE_PASSWORD" "$CM_KEY_ALIAS" "$CM_KEY_PASSWORD" \
               > "$CM_BUILD_DIR/android/keystore.properties"

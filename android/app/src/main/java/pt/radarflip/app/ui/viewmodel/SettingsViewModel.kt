@@ -16,12 +16,13 @@ import pt.radarflip.app.worker.AlertScheduler
 import pt.radarflip.app.worker.NotificationHelper
 
 data class SettingsUiState(
-    val serverUrl: String = "http://192.168.1.100:8000",
+    val useCustomServer: Boolean = false,
+    val serverUrl: String = "",
     val apiKey: String = "",
     val alertsEnabled: Boolean = false,
-    val alertMaxBudget: String = "50",
-    val alertMinProfit: String = "15",
-    val alertEuOnly: Boolean = true,
+    val alertMaxBudget: String = "35",
+    val alertMinProfit: String = "8",
+    val alertEuOnly: Boolean = false,
     val alertIntervalMinutes: Long = 30L,
     val isTestingConnection: Boolean = false,
     val connectionOk: Boolean? = null,
@@ -42,6 +43,7 @@ class SettingsViewModel(
             val snapshot = settingsRepository.getSnapshot()
             _uiState.update {
                 it.copy(
+                    useCustomServer = snapshot.useCustomServer,
                     serverUrl = snapshot.serverUrl,
                     apiKey = snapshot.apiKey,
                     alertsEnabled = snapshot.alertsEnabled,
@@ -54,6 +56,9 @@ class SettingsViewModel(
         }
     }
 
+    fun updateUseCustomServer(v: Boolean) = _uiState.update {
+        it.copy(useCustomServer = v, connectionOk = null, connectionStatusMessage = "")
+    }
     fun updateServerUrl(v: String) = _uiState.update { it.copy(serverUrl = v) }
     fun updateApiKey(v: String) = _uiState.update { it.copy(apiKey = v) }
     fun updateAlertsEnabled(v: Boolean) = _uiState.update { it.copy(alertsEnabled = v) }
@@ -65,11 +70,15 @@ class SettingsViewModel(
 
     fun saveAllSettings(context: Context) {
         val state = _uiState.value
-        val maxBudget = state.alertMaxBudget.replace(",", ".").toDoubleOrNull() ?: 50.0
-        val minProfit = state.alertMinProfit.replace(",", ".").toDoubleOrNull() ?: 15.0
+        val maxBudget = state.alertMaxBudget.replace(",", ".").toDoubleOrNull() ?: 35.0
+        val minProfit = state.alertMinProfit.replace(",", ".").toDoubleOrNull() ?: 8.0
 
         viewModelScope.launch {
-            settingsRepository.updateConnection(state.serverUrl, state.apiKey)
+            settingsRepository.updateConnection(
+                useCustomServer = state.useCustomServer,
+                serverUrl = state.serverUrl,
+                apiKey = state.apiKey,
+            )
             settingsRepository.updateAlertSettings(
                 enabled = state.alertsEnabled,
                 maxBudgetEur = maxBudget,
@@ -82,7 +91,7 @@ class SettingsViewModel(
             _uiState.update {
                 it.copy(
                     serverUrl = updated.serverUrl,
-                    savedFeedback = "Definições guardadas e WorkManager sincronizado.",
+                    savedFeedback = "Definições guardadas e alertas sincronizados.",
                 )
             }
         }
@@ -95,15 +104,26 @@ class SettingsViewModel(
                 it.copy(
                     isTestingConnection = true,
                     connectionOk = null,
-                    connectionStatusMessage = "A testar ligação ao servidor...",
+                    connectionStatusMessage = if (state.useCustomServer) {
+                        "A testar ligação ao servidor externo..."
+                    } else {
+                        "A testar acesso direto à AliExpress PT e OLX.pt..."
+                    },
                 )
             }
-            settingsRepository.updateConnection(state.serverUrl, state.apiKey)
+            settingsRepository.updateConnection(
+                useCustomServer = state.useCustomServer,
+                serverUrl = state.serverUrl,
+                apiKey = state.apiKey,
+            )
             dealRepository.checkHealth().fold(
                 onSuccess = { (health, latencyMs) ->
-                    val statusText =
-                        "Ligado (${latencyMs} ms) · v${health.version} · " +
-                            "${health.activeDealsCount} negócios ativos (${health.greenDealsCount} VERDES)"
+                    val connectorsSummary = health.connectors.entries.joinToString(" · ") { "${it.key}: ${it.value}" }
+                    val statusText = if (state.useCustomServer) {
+                        "Ligado (${latencyMs} ms) · v${health.version} · ${health.activeDealsCount} negócios"
+                    } else {
+                        "Modo Direto OK (${latencyMs} ms) · $connectorsSummary"
+                    }
                     _uiState.update {
                         it.copy(
                             isTestingConnection = false,
@@ -134,7 +154,7 @@ class SettingsViewModel(
                 savedFeedback = if (sent) {
                     "Notificação de teste enviada para o telemóvel."
                 } else {
-                    "Sem permissão de notificações. Toca em 'Autorizar Notificações' primeiro."
+                    "Sem permissão de notificações. Toca em 'Autorizar' primeiro."
                 },
             )
         }

@@ -14,23 +14,15 @@ class DealAlertWorker(
     override suspend fun doWork(): Result {
         val app = applicationContext as? RadarFlipApplication ?: return Result.failure()
         val settingsRepo = app.container.settingsRepository
-        val api = app.container.api
+        val dealRepo = app.container.dealRepository
 
         val settings = settingsRepo.getSnapshot()
         if (!settings.alertsEnabled) {
             return Result.success()
         }
-        if (settings.apiKey.isBlank()) {
-            return Result.success()
-        }
 
         return try {
-            val response = api.getLatestAlerts(
-                sinceTimestamp = settings.lastAlertCheckIso.ifBlank { null },
-                maxBudget = settings.alertMaxBudgetEur,
-                minProfit = settings.alertMinProfitEur,
-                euOnly = settings.alertEuOnly,
-            )
+            val response = dealRepo.fetchAlertsForWorker(settings).getOrThrow()
 
             for (deal in response.alerts.take(4)) {
                 NotificationHelper.showDealAlert(

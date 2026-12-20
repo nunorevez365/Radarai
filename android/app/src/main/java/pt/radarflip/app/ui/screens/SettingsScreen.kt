@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.WifiFind
@@ -89,7 +91,7 @@ fun SettingsScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("Definições & Alertas", fontWeight = FontWeight.Bold) },
+                title = { Text("Opções & Alertas", fontWeight = FontWeight.Bold) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = RfBackground),
             )
         },
@@ -102,33 +104,45 @@ fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Ligação ao Servidor FastAPI
+            // Estado autónomo: sem servidor nem API Key
             Card(
                 colors = CardDefaults.cardColors(containerColor = RfSurface),
-                border = BorderStroke(1.dp, RfOutline),
+                border = BorderStroke(1.dp, if (!state.useCustomServer) RfGreen.copy(alpha = 0.5f) else RfOutline),
                 shape = RoundedCornerShape(14.dp),
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("Servidor Backend FastAPI", style = MaterialTheme.typography.titleMedium)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = RfGreen,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = if (!state.useCustomServer) {
+                                "Modo Direto Ativo (Sem Servidor)"
+                            } else {
+                                "Servidor Externo Ativo"
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
 
-                    OutlinedTextField(
-                        value = state.serverUrl,
-                        onValueChange = viewModel::updateServerUrl,
-                        label = { Text("URL do Servidor (ex.: https://radar.meudominio.pt)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    OutlinedTextField(
-                        value = state.apiKey,
-                        onValueChange = viewModel::updateApiKey,
-                        label = { Text("X-API-Key") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
+                    Text(
+                        text = if (!state.useCustomServer) {
+                            "A app pesquisa diretamente na AliExpress PT (EUR + IVA) e valida preços no OLX.pt a partir do teu telemóvel. Não precisa de servidor nem de API Key."
+                        } else {
+                            "Ligação encaminhada para o teu servidor FastAPI próprio."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = RfTextSecondary,
                     )
 
                     OutlinedButton(
@@ -142,7 +156,13 @@ fun SettingsScreen(
                             Icon(Icons.Rounded.WifiFind, contentDescription = null, modifier = Modifier.size(18.dp))
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Testar Ligação (/api/health)")
+                        Text(
+                            if (!state.useCustomServer) {
+                                "Testar Acesso Direto (AliExpress + OLX)"
+                            } else {
+                                "Testar Servidor Externo"
+                            },
+                        )
                     }
 
                     if (state.connectionStatusMessage.isNotBlank()) {
@@ -160,7 +180,7 @@ fun SettingsScreen(
                 }
             }
 
-            // Alertas Automáticos WorkManager (Sem Firebase)
+            // Alertas Automáticos WorkManager (100% no telemóvel)
             Card(
                 colors = CardDefaults.cardColors(containerColor = RfSurface),
                 border = BorderStroke(1.dp, RfOutline),
@@ -178,7 +198,7 @@ fun SettingsScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Alertas em Segundo Plano", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                text = "WorkManager consulta novos negócios VERDES sem Firebase.",
+                                text = "Avisa automaticamente quando surgem negócios VERDES no teu orçamento.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = RfTextSecondary,
                             )
@@ -194,7 +214,12 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.labelMedium,
                         color = RfTextSecondary,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         listOf("10", "25", "50", "100").forEach { preset ->
                             FilterChip(
                                 selected = state.alertMaxBudget == preset,
@@ -277,13 +302,62 @@ fun SettingsScreen(
                 }
             }
 
+            // Opção avançada oculta por defeito (só para quem tiver VPS próprio)
+            Card(
+                colors = CardDefaults.cardColors(containerColor = RfSurface),
+                border = BorderStroke(1.dp, RfOutline),
+                shape = RoundedCornerShape(14.dp),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Usar Servidor Externo (Opcional)", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                text = "Deixa desligado para usar a app 100% autónoma no telemóvel.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = RfTextSecondary,
+                            )
+                        }
+                        Switch(
+                            checked = state.useCustomServer,
+                            onCheckedChange = viewModel::updateUseCustomServer,
+                        )
+                    }
+
+                    if (state.useCustomServer) {
+                        OutlinedTextField(
+                            value = state.serverUrl,
+                            onValueChange = viewModel::updateServerUrl,
+                            label = { Text("URL do Servidor Próprio") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = state.apiKey,
+                            onValueChange = viewModel::updateApiKey,
+                            label = { Text("X-API-Key") },
+                            visualTransformation = PasswordVisualTransformation(),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+
             Button(
                 onClick = { viewModel.saveAllSettings(context) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Guardar Definições")
+                Text("Guardar Opções")
             }
         }
     }

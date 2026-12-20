@@ -21,5 +21,5 @@ sealed class Screen(
     }
     data object Scanner : Screen("scanner", "Scanner", Icons.Rounded.QrCodeScanner)
     data object Portfolio : Screen("portfolio", "Carteira", Icons.Rounded.AccountBalanceWallet)
-    data object Settings : Screen("settings", "Definições", Icons.Rounded.Settings)
+    data object Settings : Screen("settings", "Opções", Icons.Rounded.Settings)
 }

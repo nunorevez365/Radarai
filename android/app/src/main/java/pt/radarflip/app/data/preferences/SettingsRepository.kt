@@ -25,6 +25,7 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 class SettingsRepository(private val context: Context) {
 
     private object Keys {
+        val USE_CUSTOM_SERVER = booleanPreferencesKey("use_custom_server")
         val SERVER_URL = stringPreferencesKey("server_url")
         val API_KEY = stringPreferencesKey("api_key")
         val ALERTS_ENABLED = booleanPreferencesKey("alerts_enabled")
@@ -40,12 +41,13 @@ class SettingsRepository(private val context: Context) {
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
         AppSettings(
-            serverUrl = prefs[Keys.SERVER_URL] ?: DEFAULT_SERVER_URL,
+            useCustomServer = prefs[Keys.USE_CUSTOM_SERVER] ?: false,
+            serverUrl = prefs[Keys.SERVER_URL] ?: "",
             apiKey = prefs[Keys.API_KEY] ?: "",
             alertsEnabled = prefs[Keys.ALERTS_ENABLED] ?: false,
             alertMaxBudgetEur = prefs[Keys.ALERT_MAX_BUDGET] ?: 35.0,
-            alertMinProfitEur = prefs[Keys.ALERT_MIN_PROFIT] ?: 12.0,
-            alertEuOnly = prefs[Keys.ALERT_EU_ONLY] ?: true,
+            alertMinProfitEur = prefs[Keys.ALERT_MIN_PROFIT] ?: 8.0,
+            alertEuOnly = prefs[Keys.ALERT_EU_ONLY] ?: false,
             alertIntervalMinutes = prefs[Keys.ALERT_INTERVAL_MIN] ?: 30L,
             lastAlertCheckIso = prefs[Keys.LAST_ALERT_CHECK_ISO] ?: "",
             defaultLowCapitalBudgetEur = prefs[Keys.DEFAULT_LOW_CAPITAL_BUDGET] ?: 35.0,
@@ -60,9 +62,14 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun getSnapshot(): AppSettings = settingsFlow.first()
 
-    suspend fun updateConnection(serverUrl: String, apiKey: String) {
-        val normalizedUrl = normalizeServerUrl(serverUrl)
+    suspend fun updateConnection(
+        useCustomServer: Boolean,
+        serverUrl: String,
+        apiKey: String,
+    ) {
+        val normalizedUrl = if (serverUrl.isBlank()) "" else normalizeServerUrl(serverUrl)
         context.dataStore.edit { prefs ->
+            prefs[Keys.USE_CUSTOM_SERVER] = useCustomServer
             prefs[Keys.SERVER_URL] = normalizedUrl
             prefs[Keys.API_KEY] = apiKey.trim()
         }
@@ -77,8 +84,8 @@ class SettingsRepository(private val context: Context) {
     ) {
         context.dataStore.edit { prefs ->
             prefs[Keys.ALERTS_ENABLED] = enabled
-            prefs[Keys.ALERT_MAX_BUDGET] = maxBudgetEur.coerceAtLeast(10.0)
-            prefs[Keys.ALERT_MIN_PROFIT] = minProfitEur.coerceAtLeast(5.0)
+            prefs[Keys.ALERT_MAX_BUDGET] = maxBudgetEur.coerceAtLeast(5.0)
+            prefs[Keys.ALERT_MIN_PROFIT] = minProfitEur.coerceAtLeast(4.0)
             prefs[Keys.ALERT_EU_ONLY] = euOnly
             prefs[Keys.ALERT_INTERVAL_MIN] = intervalMinutes.coerceIn(15L, 60L)
         }
@@ -91,11 +98,9 @@ class SettingsRepository(private val context: Context) {
     }
 
     companion object {
-        const val DEFAULT_SERVER_URL = "https://ais-pre-g74b6pi6msq5o2ok43vzkj-155760453712.europe-west1.run.app"
-
         fun normalizeServerUrl(raw: String): String {
             var trimmed = raw.trim().removeSuffix("/")
-            if (trimmed.isEmpty()) return DEFAULT_SERVER_URL
+            if (trimmed.isEmpty()) return ""
             if (!trimmed.startsWith("http://", ignoreCase = true) &&
                 !trimmed.startsWith("https://", ignoreCase = true)
             ) {

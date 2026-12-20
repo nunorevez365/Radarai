@@ -15,8 +15,10 @@ import pt.radarflip.app.data.repository.DealRepository
 data class RadarUiState(
     val deals: List<DealDto> = emptyList(),
     val isLoading: Boolean = false,
+    val isLoadingMore: Boolean = false,
     val isRefreshing: Boolean = false,
     val isTriggeringScan: Boolean = false,
+    val batchOffset: Int = 0,
     val errorMessage: String? = null,
     val statusBanner: String? = null,
     val lastScanAt: String? = null,
@@ -45,6 +47,8 @@ class RadarViewModel(
                 it.copy(
                     isLoading = !isPullRefresh && it.deals.isEmpty(),
                     isRefreshing = isPullRefresh,
+                    isLoadingMore = false,
+                    batchOffset = 0,
                     errorMessage = null,
                 )
             }
@@ -59,6 +63,7 @@ class RadarViewModel(
                 category = current.selectedCategory,
                 search = current.searchQuery,
                 sortBy = current.sortBy,
+                batchOffset = 0,
             )
 
             result.fold(
@@ -86,6 +91,56 @@ class RadarViewModel(
         }
     }
 
+    fun loadMoreDeals() {
+        val current = _uiState.value
+        if (current.isLoading || current.isLoadingMore) return
+
+        val nextOffset = current.batchOffset + 1
+        val existingIds = current.deals.map { it.id }.toSet()
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingMore = true, statusBanner = null) }
+
+            val signalParam = if (current.onlyGreen) "GREEN" else "GREEN,YELLOW"
+            val result = dealRepository.fetchDeals(
+                maxBudget = current.maxBudgetFilter,
+                euOnly = current.euOnly,
+                signal = signalParam,
+                category = current.selectedCategory,
+                search = current.searchQuery,
+                sortBy = current.sortBy,
+                batchOffset = nextOffset,
+                excludeIds = existingIds,
+            )
+
+            result.fold(
+                onSuccess = { payload ->
+                    val fresh = payload.items.filter { it.id !in existingIds }
+                    _uiState.update {
+                        it.copy(
+                            deals = it.deals + fresh,
+                            batchOffset = nextOffset,
+                            isLoadingMore = false,
+                            statusBanner = if (fresh.isEmpty()) {
+                                "Sem mais artigos novos neste lote. Toca novamente para explorar outros nichos."
+                            } else {
+                                "+${fresh.size} novos artigos adicionados ao Radar."
+                            },
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            isLoadingMore = false,
+                            statusBanner = err.message ?: "Não foi possível carregar mais artigos.",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
     fun triggerRemoteScan() {
         viewModelScope.launch {
             _uiState.update { it.copy(isTriggeringScan = true, statusBanner = null) }
@@ -104,7 +159,7 @@ class RadarViewModel(
                     _uiState.update {
                         it.copy(
                             isTriggeringScan = false,
-                            errorMessage = err.message ?: "Falha ao disparar scanner.",
+                            errorMessage = err.message ?: "Falha ao atualizar o radar.",
                         )
                     }
                 },

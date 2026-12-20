@@ -158,12 +158,12 @@ fun RadarScreen(
             ) {
                 val budgets: List<Pair<String, Double?>> = listOf(
                     "Todos" to null,
+                    "10€ (2x+)" to 10.0,
                     "Até 15€" to 15.0,
-                    "Até 30€" to 30.0,
+                    "Até 25€" to 25.0,
+                    "Até 35€" to 35.0,
                     "Até 50€" to 50.0,
                     "Até 100€" to 100.0,
-                    "Até 150€" to 150.0,
-                    "Até 200€" to 200.0,
                 )
                 budgets.forEach { (label, value) ->
                     FilterChip(
@@ -278,22 +278,22 @@ fun RadarScreen(
                                 )
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Text(
-                                    text = state.errorMessage ?: "Erro de ligação ao servidor.",
+                                    text = state.errorMessage ?: "Erro ao consultar oportunidades.",
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                                 Spacer(modifier = Modifier.height(16.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    OutlinedButton(onClick = { viewModel.loadDeals() }) {
+                                    Button(onClick = { viewModel.loadDeals() }) {
                                         Text("Tentar Novamente")
                                     }
-                                    Button(onClick = onGoToSettings) {
+                                    OutlinedButton(onClick = onGoToSettings) {
                                         Icon(
                                             Icons.Rounded.Settings,
                                             contentDescription = null,
                                             modifier = Modifier.size(16.dp),
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Definições")
+                                        Text("Opções")
                                     }
                                 }
                             }
@@ -337,6 +337,34 @@ fun RadarScreen(
                                     deal = deal,
                                     onClick = { onDealClick(deal.id) },
                                 )
+                            }
+
+                            item(key = "load_more_footer") {
+                                OutlinedButton(
+                                    onClick = { viewModel.loadMoreDeals() },
+                                    enabled = !state.isLoadingMore,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 6.dp),
+                                ) {
+                                    if (state.isLoadingMore) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(16.dp),
+                                            strokeWidth = 2.dp,
+                                            color = RfGreen,
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("A procurar mais nichos em PT...")
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Refresh,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Carregar Mais Artigos Diferentes")
+                                    }
+                                }
                             }
                         }
                     }
@@ -452,12 +480,18 @@ private fun DealRadarCard(
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "ROI Realista",
+                        text = if (deal.roiPercent >= 100.0) "Multiplicador · ROI" else "ROI Realista",
                         style = MaterialTheme.typography.bodySmall,
                         color = RfTextSecondary,
                     )
+                    val multText = if (deal.roiPercent >= 100.0 && deal.totalCostEur > 0.0) {
+                        val mult = (deal.totalCostEur + deal.netProfitEur) / deal.totalCostEur
+                        "${Formatters.ratio(mult)} · ${Formatters.percent(deal.roiPercent)}"
+                    } else {
+                        Formatters.percent(deal.roiPercent)
+                    }
                     Text(
-                        text = Formatters.percent(deal.roiPercent),
+                        text = multText,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
